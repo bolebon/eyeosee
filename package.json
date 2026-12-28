@@ -1,21 +1,33 @@
 {
   "name": "eyeosee",
   "version": "1.0.1-beta.3",
+  "description": "Simplify dependency injection in React with ease and type safety.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bolebon/eyeosee.git"
+  },
   "files": [
-    "dist"
+    "dist",
+    "bundler.js",
+    "bundler.d.ts"
   ],
-  "main": "./dist/eyeosee.umd.js",
-  "module": "./dist/eyeosee.js",
+  "main": "./dist/eyeosee.js",
+  "module": "./dist/eyeosee.mjs",
+  "types": "./dist/eyeosee.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/eyeosee.js",
-      "require": "./dist/eyeosee.umd.js",
-      "types": "./dist/eyeosee.d.ts"
+      "import": {
+        "types": "./dist/eyeosee.d.mts",
+        "default": "./dist/eyeosee.mjs"
+      },
+      "require": {
+        "types": "./dist/eyeosee.d.ts",
+        "default": "./dist/eyeosee.js"
+      }
     },
     "./bundler": {
-      "import": "./dist/generator/bundler.js",
-      "require": "./dist/generator/bundler.js",
-      "types": "./dist/generator/bundler.d.ts"
+      "types": "./dist/generator/bundler.d.ts",
+      "default": "./dist/generator/bundler.js"
     }
   },
   "bin": {
@@ -24,15 +36,13 @@
   "scripts": {
     "clean": "rm -rf dist",
     "build": "npm run clean && vite build && tsc -p tsconfig.generator.json",
-    "preinstall": "yarn add -D vite --ignore-scripts",
-    "prepack": "node scripts/prepack.js",
-    "postpack": "node scripts/postpack.js",
-    "test": "vitest"
+    "test": "vitest",
+    "check:package": "publint --strict --pack npm && attw --pack ."
   },
   "author": "",
   "license": "ISC",
-  "description": "",
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/git": "^10.0.1",
     "@testing-library/dom": "^10.4.0",
@@ -46,6 +56,7 @@
     "@vitest/coverage-v8": "2.1.8",
     "happy-dom": "^16.3.0",
     "install-peerdeps": "^3.0.3",
+    "publint": "^0.3.25",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "semantic-release": "^24.2.1",
@@ -64,7 +75,8 @@
     "yargs": "^17.7.2"
   },
   "peerDependencies": {
-    "react": "18 || 19"
+    "react": "18 || 19",
+    "vite": ">=5"
   },
   "peerDependenciesMeta": {
     "vite": {

@@ -1,4 +1,4 @@
-import React from "react";
+import type { ComponentType } from "react";
 import {
   ComponentContainerItem,
   ConfigContainerItem,
@@ -18,7 +18,7 @@ export function registerComponentFactory<CD extends ContainerDependencies>(
     DL extends DependencyList<CD>,
   >(name: N, dependencies: DL) {
     return function registerComponent<P extends {} = {}>(
-      component: React.ComponentType<P & { __deps: DependencySet<CD, DL> }>
+      component: ComponentType<P & { __deps: DependencySet<CD, DL> }>
     ) {
       return container.registerComponent<N, P, DL>(
         name,
