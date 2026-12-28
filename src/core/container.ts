@@ -1,5 +1,7 @@
-import React from "react";
-import { useMemo } from "react";
+// Named imports only: a default import of React in the published types would
+// require `esModuleInterop` in the consuming project.
+import { createElement, useMemo } from "react";
+import type { ComponentType } from "react";
 
 export enum ContainerItemType {
   CONFIG = "CONFIG",
@@ -34,7 +36,7 @@ export type ComponentContainerItem<
   N extends string,
   D,
   P extends {} = {},
-> = React.ComponentType<P & { __deps?: Partial<D> }> &
+> = ComponentType<P & { __deps?: Partial<D> }> &
   ContainerItemMetadata<N, ContainerItemType.COMPONENT>;
 
 export type FunctionContainerItem<
@@ -66,7 +68,7 @@ export type ContainerItem<N extends string, CD extends ContainerDependencies> =
 
 export type ExtractedContainerItem<T> =
   T extends ComponentContainerItem<string, any, infer P>
-    ? React.ComponentType<P>
+    ? ComponentType<P>
     : T extends FunctionContainerItem<
           string,
           any,
@@ -117,26 +119,23 @@ export class Container<CD extends ContainerDependencies> {
   >(
     name: N,
     dependencies: DL,
-    component: React.ComponentType<P & { __deps: DependencySet<CD, DL> }>
+    component: ComponentType<P & { __deps: DependencySet<CD, DL> }>
   ) {
     const WrapperComponent: ComponentContainerItem<
       N,
       DependencySet<CD, DL>,
       P
-    > = ({ __deps = {}, ...props }) => {
-      const propsWithDeps = useMemo(
-        () => ({
-          ...props,
-          __deps: this._buildDependencies(dependencies, __deps),
-        }),
-        [...Object.values(props), ...Object.values(__deps)]
+    > = ({ __deps, ...props }) => {
+      // The memo key is one entry per declared dependency, so its length
+      // never changes between renders. Props are passed through as they are.
+      const deps = useMemo(
+        () => this._buildDependencies(dependencies, __deps),
+        dependencies.map((key) => __deps?.[key])
       );
-      return React.createElement(
-        component,
-        propsWithDeps as unknown as P & {
-          __deps: DependencySet<CD, typeof dependencies>;
-        }
-      );
+      return createElement(component, {
+        ...props,
+        __deps: deps,
+      } as unknown as P & { __deps: DependencySet<CD, DL> });
     };
 
     WrapperComponent.displayName = `EyeOSee(${

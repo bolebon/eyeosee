@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 import { Container, ContainerItemType } from "../core/container";
 import {
@@ -15,6 +15,7 @@ describe("Core", () => {
     decorateMessage: (message: string) => string;
     useDecoratedMessage: (message: string) => string;
     MessageDecorator: React.ComponentType<{ message: string }>;
+    PropsProbe: React.ComponentType<{ first?: string; second?: string }>;
   }>();
 
   const registerConfig = registerConfigFactory(container);
@@ -110,5 +111,58 @@ describe("Core", () => {
     );
 
     expect(hook.result.current).toEqual("%% Hello, world! %%");
+  });
+
+  describe("component props", () => {
+    type Props = { first?: string; second?: string };
+    const received: Array<Props & { __deps: unknown }> = [];
+    const PropsProbe = registerComponent("PropsProbe", ["CONFIG"])<Props>(
+      (props) => {
+        received.push(props);
+        const { __deps, ...rest } = props;
+        return <p data-testid="props-probe">{JSON.stringify(rest)}</p>;
+      }
+    );
+    const renderedProps = () => screen.getByTestId("props-probe").textContent;
+
+    it("should pass a prop that appears after the first render", () => {
+      const view = render(<PropsProbe first="a" />);
+      expect(renderedProps()).toEqual('{"first":"a"}');
+
+      view.rerender(<PropsProbe first="a" second="b" />);
+      expect(renderedProps()).toEqual('{"first":"a","second":"b"}');
+    });
+
+    it("should pass props when their names change but their values do not", () => {
+      const view = render(<PropsProbe first="a" />);
+
+      view.rerender(<PropsProbe second="a" />);
+      expect(renderedProps()).toEqual('{"second":"a"}');
+    });
+
+    it("should not make React warn when the number of props changes", () => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const view = render(<PropsProbe first="a" />);
+
+      view.rerender(<PropsProbe first="a" second="b" />);
+      view.rerender(<PropsProbe />);
+
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
+    it("should keep the same dependencies object between renders", () => {
+      received.length = 0;
+      const override = { DECORATION: "##" };
+      const view = render(<PropsProbe first="a" __deps={{ CONFIG: override }} />);
+
+      view.rerender(<PropsProbe first="b" __deps={{ CONFIG: override }} />);
+      expect(received).toHaveLength(2);
+      expect(received[1].__deps).toBe(received[0].__deps);
+
+      view.rerender(<PropsProbe first="b" __deps={{ CONFIG: { DECORATION: "%%" } }} />);
+      expect(received[2].__deps).not.toBe(received[0].__deps);
+      expect(received[2].__deps).toEqual({ CONFIG: { DECORATION: "%%" } });
+    });
   });
 });
