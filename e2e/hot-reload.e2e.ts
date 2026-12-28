@@ -74,34 +74,39 @@ describe("Hot reload", () => {
     expect(pageLoads).toEqual(1);
   });
 
-  it("should apply a change in a config and keep the state", async () => {
+  // A component that runs a changed function, hook or config is mounted
+  // again, so that its effects and memoized values use the new code. The
+  // rest of the page keeps its state.
+  it("should apply a change in a config", async () => {
     await editFile("config.ts", '"Hello"', '"Howdy"');
 
     await expect.poll(() => text("greeting")).toEqual("Howdy, World!");
+    expect(await text("wave")).toEqual("Waves: 0");
     expect(await text("visit")).toEqual("Visits: 2");
-    expect(await text("wave")).toEqual("Waves: 1");
     expect(pageLoads).toEqual(1);
   });
 
-  it("should apply a change in a function and keep the state", async () => {
+  it("should apply a change in a function", async () => {
+    await page.getByTestId("wave").click();
     await editFile("formatGreeting.ts", "}!`", "} :)`");
 
     await expect.poll(() => text("greeting")).toEqual("Howdy, World :)");
+    expect(await text("wave")).toEqual("Waves: 0");
     expect(await text("visit")).toEqual("Visits: 2");
-    expect(await text("wave")).toEqual("Waves: 1");
     expect(pageLoads).toEqual(1);
   });
 
-  it("should apply a change in a hook and only reset the components that call it", async () => {
+  it("should apply a change in a hook", async () => {
+    await page.getByTestId("wave").click();
     await editFile(
       "useGreeting.ts",
-      "deps.formatGreeting(name)",
-      "deps.formatGreeting(name).toUpperCase()",
+      "formatGreeting(name)",
+      "formatGreeting(name).toUpperCase()",
     );
 
     await expect.poll(() => text("greeting")).toEqual("HOWDY, WORLD :)");
-    expect(await text("visit")).toEqual("Visits: 2");
     expect(await text("wave")).toEqual("Waves: 0");
+    expect(await text("visit")).toEqual("Visits: 2");
     expect(pageLoads).toEqual(1);
   });
 

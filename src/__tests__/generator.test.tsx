@@ -19,8 +19,9 @@ const REGISTER_FUNCTION = (name: string, dependencies: string[] = []) => `
 
   export const ${name} = registerFunction(
     ${JSON.stringify(name)},
-    ${JSON.stringify(dependencies)}
-  )<[], string>(() => ${JSON.stringify(name)});
+    ${JSON.stringify(dependencies)},
+    () => () => ${JSON.stringify(name)}
+  );
 `;
 
 // Each generation type-checks the fixture project, which takes seconds.
@@ -222,7 +223,7 @@ describe("Generator", { timeout: 60_000 }, () => {
     const content = await project.readContainer();
 
     expect(content).toContain('import("./decorateMessage.js")');
-    expect(content).toContain('typeof import("./decorateMessage.js")');
+    expect(content).toContain('from "./decorateMessage.js";');
     expect(content).not.toMatch(/import\("\.\/[a-zA-Z]+"\)/);
   });
 

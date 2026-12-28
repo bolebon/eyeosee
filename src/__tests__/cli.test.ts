@@ -9,7 +9,7 @@ import {
 const ADDED_FILE = `
   import { registerFunction } from "./container";
 
-  export const added = registerFunction("added", [])<[], string>(() => "added");
+  export const added = registerFunction("added", [], () => () => "added");
 `;
 
 function createOutput() {

@@ -10,7 +10,7 @@ import {
 const ADDED_FILE = `
   import { registerFunction } from "./container";
 
-  export const added = registerFunction("added", [])<[], string>(() => "added");
+  export const added = registerFunction("added", [], () => () => "added");
 `;
 
 // Each generation type-checks the fixture project, which takes seconds.
