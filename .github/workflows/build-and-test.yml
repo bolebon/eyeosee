@@ -9,17 +9,18 @@ on:
 jobs:
   build_and_test:
     runs-on: ubuntu-latest
-    container: node:latest
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-node@v3
         with:
+          node-version-file: '.nvmrc'
           cache: 'yarn'
       - name: Install dependencies
-        run: |
-          yarn
+        run: yarn install --frozen-lockfile
       - name: Build
         run: yarn build
+      - name: Check the package entry points
+        run: yarn check:package
       - name: Run tests
         if: inputs.skipTests == false
         run: yarn test

@@ -27,5 +27,5 @@ jobs:
           git pull origin main
           git checkout beta
           git pull origin beta
-          git rebase main -m "chore: rebase beta on main after release"
+          git rebase main
           git push origin beta --force 
