@@ -15,12 +15,12 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
           ref: main
-      
+
       - name: Configure Git
         run: |
           git config user.name "GitHub Actions Bot"
           git config user.email "actions@github.com"
-      
+
       - name: Sync Main to Beta
         run: |
           git checkout main
@@ -28,4 +28,4 @@ jobs:
           git checkout beta
           git pull origin beta
           git rebase main
-          git push origin beta --force 
+          git push origin beta --force

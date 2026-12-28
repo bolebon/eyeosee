@@ -8,15 +8,23 @@ on:
         default: false
 jobs:
   build_and_test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-node@v3
         with:
-          node-version-file: '.nvmrc'
-          cache: 'yarn'
+          node-version-file: ".nvmrc"
+          cache: "yarn"
       - name: Install dependencies
         run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn lint
+      - name: Check the formatting
+        run: yarn format:check
       - name: Build
         run: yarn build
       - name: Check the package entry points
@@ -24,13 +32,20 @@ jobs:
       - name: Run tests
         if: inputs.skipTests == false
         run: yarn test
+      - name: Install the browser of the end-to-end tests
+        if: inputs.skipTests == false && matrix.os == 'ubuntu-latest'
+        run: npx playwright install --with-deps chromium
+      - name: Run end-to-end tests
+        if: inputs.skipTests == false && matrix.os == 'ubuntu-latest'
+        run: yarn test:e2e
+      # The release job publishes the build made on Linux.
       - name: Create build archive
+        if: matrix.os == 'ubuntu-latest'
         run: |
           mkdir artifacts
           tar -zcf artifacts/build.tar.gz node_modules dist
       - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
         with:
           name: build
           path: artifacts
-
-

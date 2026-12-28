@@ -2,9 +2,9 @@ name: Validate branch
 on:
   push:
     branches:
-      - '**'
-      - '!main'
-      - '!beta'
+      - "**"
+      - "!main"
+      - "!beta"
   pull_request:
 jobs:
   build-and-test:
