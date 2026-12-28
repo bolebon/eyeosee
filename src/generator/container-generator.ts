@@ -58,7 +58,15 @@ export class ContainerGenerator {
       dependencies
     );
 
-    await fs.writeFile(containerPath, containerFileContent);
+    // Skip the write when nothing changed: touching the file makes bundlers
+    // reload every module that imports the container.
+    const currentContent = await fs
+      .readFile(containerPath, "utf8")
+      .catch(() => undefined);
+
+    if (currentContent !== containerFileContent) {
+      await fs.writeFile(containerPath, containerFileContent);
+    }
   }
 
   private async _generateContainerFileContent(
