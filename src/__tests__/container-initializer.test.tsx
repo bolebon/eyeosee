@@ -29,13 +29,13 @@ describe("ContainerInitializer", () => {
       finishInit = resolve;
     });
     const ContainerInitializer = containerInitializerFactory(
-      () => initialization
+      () => initialization,
     );
 
     render(
       <ContainerInitializer fallback={<p>Initializing...</p>}>
         <p>Ready</p>
-      </ContainerInitializer>
+      </ContainerInitializer>,
     );
 
     expect(screen.getByText("Initializing...")).toBeInTheDocument();
@@ -53,9 +53,11 @@ describe("ContainerInitializer", () => {
     const initError = new Error("Failed to load a module");
 
     it("should hand the error to the nearest error boundary", async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const ContainerInitializer = containerInitializerFactory(() =>
-        Promise.reject(initError)
+        Promise.reject(initError),
       );
 
       render(
@@ -63,12 +65,12 @@ describe("ContainerInitializer", () => {
           <ContainerInitializer fallback={<p>Initializing...</p>}>
             <p>Ready</p>
           </ContainerInitializer>
-        </ErrorBoundary>
+        </ErrorBoundary>,
       );
 
       await waitFor(() => {
         expect(
-          screen.getByText("Caught: Failed to load a module")
+          screen.getByText("Caught: Failed to load a module"),
         ).toBeInTheDocument();
       });
       expect(screen.queryByText("Initializing...")).not.toBeInTheDocument();
@@ -77,10 +79,12 @@ describe("ContainerInitializer", () => {
     });
 
     it("should call onError once with the error", async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const onError = vi.fn();
       const ContainerInitializer = containerInitializerFactory(() =>
-        Promise.reject(initError)
+        Promise.reject(initError),
       );
 
       render(
@@ -91,7 +95,7 @@ describe("ContainerInitializer", () => {
           >
             <p>Ready</p>
           </ContainerInitializer>
-        </ErrorBoundary>
+        </ErrorBoundary>,
       );
 
       await waitFor(() => {
@@ -103,7 +107,9 @@ describe("ContainerInitializer", () => {
     });
 
     it("should also catch an initializer that throws synchronously", async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const ContainerInitializer = containerInitializerFactory(() => {
         throw initError;
       });
@@ -113,12 +119,12 @@ describe("ContainerInitializer", () => {
           <ContainerInitializer fallback={<p>Initializing...</p>}>
             <p>Ready</p>
           </ContainerInitializer>
-        </ErrorBoundary>
+        </ErrorBoundary>,
       );
 
       await waitFor(() => {
         expect(
-          screen.getByText("Caught: Failed to load a module")
+          screen.getByText("Caught: Failed to load a module"),
         ).toBeInTheDocument();
       });
       consoleError.mockRestore();

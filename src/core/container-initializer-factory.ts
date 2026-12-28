@@ -39,7 +39,7 @@ export function containerInitializerFactory(initFn: () => Promise<void>) {
               onErrorRef.current?.(error);
               setState({ status: "error", error });
             }
-          }
+          },
         );
 
       return () => {
