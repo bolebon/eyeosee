@@ -126,6 +126,17 @@ EyeOSee provides intuitive functions to register different kinds of dependencies
 - **`initContainer`** – An asynchronous function that initializes the container. It ensures that all dependencies are registered and ready to be used.
 - **`ContainerInitializer`** – A React component that wraps your app. It only renders its children after the container is fully initialized, ensuring a safe and stable dependency environment.
 
+If the container fails to initialize (for example, a module fails to load), `ContainerInitializer` rethrows the error while rendering, so the nearest [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) can display it. Pass an `onError` callback to be notified as well:
+
+```typescript
+<ContainerInitializer
+  fallback={<p>Loading container...</p>}
+  onError={(error) => console.error("Container failed to initialize", error)}
+>
+  <App />
+</ContainerInitializer>
+```
+
 ## 💡 Usage Examples
 
 Let’s walk through a practical example of how EyeOSee can simplify dependency management and testing in your React application. Imagine we want to build a **User Profile** feature that fetches user data from an API and displays it.
