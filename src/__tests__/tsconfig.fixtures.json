@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "eyeosee": ["../index.ts"]
+    }
+  },
+  "include": ["./dummy-src"]
+}

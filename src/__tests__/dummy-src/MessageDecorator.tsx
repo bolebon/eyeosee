@@ -1,6 +1,5 @@
-// @ts-nocheck
-import React from 'react';
-import { registerComponent } from './container'
+import React from "react";
+import { registerComponent } from "./container";
 
 const MessageDecorator = registerComponent("MessageDecorator", [
   "useDecoratedMessage",

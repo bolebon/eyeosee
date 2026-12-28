@@ -1,5 +1,4 @@
-// @ts-nocheck
-import { registerHook } from './container';
+import { registerHook } from "./container";
 
 export const useDecoratedMessage = registerHook("useDecoratedMessage", [
   "decorateMessage",
