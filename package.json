@@ -9,7 +9,9 @@
   "files": [
     "dist",
     "bundler.js",
-    "bundler.d.ts"
+    "bundler.d.ts",
+    "testing.js",
+    "testing.d.ts"
   ],
   "main": "./dist/eyeosee.js",
   "module": "./dist/eyeosee.mjs",
@@ -28,21 +30,32 @@
     "./bundler": {
       "types": "./dist/generator/bundler.d.ts",
       "default": "./dist/generator/bundler.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "bin": {
     "eyeosee-generator": "./dist/generator/cli.js"
   },
   "scripts": {
-    "clean": "rm -rf dist",
-    "build": "npm run clean && vite build && tsc -p tsconfig.generator.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && npm run typecheck && vite build && tsc -p tsconfig.generator.json && tsc -p tsconfig.testing.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p examples/basic",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest",
+    "test:e2e": "vitest run --config e2e/vitest.config.ts",
+    "example": "cd examples/basic && vite",
     "check:package": "publint --strict --pack npm && attw --pack ."
   },
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
+    "@eslint/js": "^9",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/git": "^10.0.1",
     "@testing-library/dom": "^10.4.0",
@@ -52,15 +65,20 @@
     "@types/micromatch": "^4.0.9",
     "@types/node": "^22.7.4",
     "@types/react": "^18.3.5",
+    "@types/react-dom": "^18",
     "@types/yargs": "^17.0.33",
+    "@vitejs/plugin-react": "^4",
     "@vitest/coverage-v8": "2.1.8",
+    "eslint": "^9",
     "happy-dom": "^16.3.0",
     "install-peerdeps": "^3.0.3",
+    "playwright": "1.63.0",
     "publint": "^0.3.25",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "semantic-release": "^24.2.1",
     "typescript": "^5.6.2",
+    "typescript-eslint": "^8",
     "vite": "^6.2.5",
     "vite-plugin-dts": "^4.2.1",
     "vitest": "^2.1.8"
