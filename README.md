@@ -37,6 +37,7 @@ Nothing here is typed by hand. `useUser` gets its type from the hook registered 
 - [How it works](#how-it-works)
 - [Command line](#command-line)
 - [Bundler plugins](#bundler-plugins)
+- [Several containers](#several-containers)
 - [Hot reload](#hot-reload)
 - [ESLint](#eslint)
 - [Caveats](#caveats)
@@ -401,6 +402,98 @@ If your project sets `moduleResolution` to `node16` or `nodenext`, pass `--impor
 | `tsConfigPath`    | `"./tsconfig.json"`                   | The TypeScript configuration of your project |
 | `importExtension` | none                                  | Extension to add to the container's imports  |
 | `name`            | `"Main"`                              | A label for the plugin's log messages        |
+
+## Several containers
+
+A container loads all of its modules when it is initialized. That is fine for most apps, but it means nothing registered in it is loaded lazily.
+
+If part of your app should only load on demand, such as an admin area, give it a container of its own. Each container is a separate generated file, built from its own set of source files.
+
+### Generating them
+
+With the Vite plugin, add one instance per container:
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  plugins: [
+    react(),
+    eyeoseeVitePlugin({
+      name: "Main",
+      includes: ["src/**/*.ts", "src/**/*.tsx"],
+      excludes: ["src/admin/**"],
+    }),
+    eyeoseeVitePlugin({
+      name: "Admin",
+      includes: ["src/admin/**/*.ts", "src/admin/**/*.tsx"],
+      excludes: [],
+      containerPath: "./src/admin/admin-container.gen.ts",
+    }),
+  ],
+});
+```
+
+With the command line, run the generator once per container:
+
+```bash
+npx eyeosee-generator generate --excludedFiles "./src/admin/**" "./src/**/*.d.ts"
+npx eyeosee-generator generate \
+  --includedFiles "./src/admin/**/*.ts" "./src/admin/**/*.tsx" \
+  --containerPath ./src/admin/admin-container.gen.ts
+```
+
+Add `--check` to each command to verify both files in CI.
+
+### Using them
+
+The files in `src/admin` register their items with their own container:
+
+```tsx
+// src/admin/AdminPanel.tsx
+import { registerComponent } from "./admin-container.gen";
+
+export const AdminPanel = registerComponent(
+  "AdminPanel",
+  ["formatRole"],
+  ({ formatRole }) =>
+    function AdminPanel() {
+      return <p>{formatRole("owner")}</p>;
+    },
+);
+```
+
+Give that part of the app an entry point that initializes its container:
+
+```tsx
+// src/admin/index.tsx
+import { ContainerInitializer } from "./admin-container.gen";
+import { AdminPanel } from "./AdminPanel";
+
+export default function Admin() {
+  return (
+    <ContainerInitializer fallback={<p>Loading admin...</p>}>
+      <AdminPanel />
+    </ContainerInitializer>
+  );
+}
+```
+
+Then load that entry point lazily from the rest of the app. Nothing under `src/admin` is fetched until `Admin` is rendered:
+
+```tsx
+import { lazy, Suspense } from "react";
+
+const Admin = lazy(() => import("./admin"));
+
+<Suspense fallback={<p>Loading...</p>}>
+  <Admin />
+</Suspense>;
+```
+
+### Rules to follow
+
+- **Keep the file sets apart.** The generator adds every registered export it finds in the files it is given, whichever container the export was registered with. This is why the main container excludes `src/admin/**` above.
+- **Dependencies by name stay inside one container.** An item can only list items of its own container in its dependencies. To use an item from another container, import it: registered items are ordinary values.
 
 ## Hot reload
 
