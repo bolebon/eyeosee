@@ -71,11 +71,11 @@ const REGISTRATION_KINDS: { [callee: string]: RegisteredItemKind | undefined } =
     registerConfig: "config",
   };
 
-const ITEM_TYPE_KINDS: { [alias: string]: RegisteredItemKind | undefined } = {
-  ComponentContainerItem: "component",
-  HookContainerItem: "hook",
-  FunctionContainerItem: "function",
-  ConfigContainerItem: "config",
+const ITEM_TYPE_KINDS: { [type: string]: RegisteredItemKind | undefined } = {
+  COMPONENT: "component",
+  HOOK: "hook",
+  FUNCTION: "function",
+  CONFIG: "config",
 };
 
 function compareStrings(a: string, b: string) {
@@ -341,15 +341,20 @@ export class ContainerGenerator {
       }
 
       const call = readRegistrationCall(declaration);
-      const type = declaration.getType();
-      const isContainerItem =
-        type.getProperty("__containerItemMetadata") !== undefined;
-      const dependencyName = isContainerItem
-        ? (type.getAliasTypeArguments()[0]?.getLiteralValue()?.toString() ??
-          call?.name)
-        : // The type of an item that depends on itself cannot be inferred:
-          // fall back to what its code says.
-          call?.name;
+      // Every registered item is typed with its name and its kind.
+      const metadata = declaration
+        .getType()
+        .getProperty("__containerItemMetadata")
+        ?.getTypeAtLocation(declaration);
+      const readMetadata = (property: "name" | "type") =>
+        metadata
+          ?.getProperty(property)
+          ?.getTypeAtLocation(declaration)
+          .getLiteralValue()
+          ?.toString();
+      // The type of an item that depends on itself cannot be inferred: fall
+      // back to what its code says.
+      const dependencyName = readMetadata("name") ?? call?.name;
 
       if (dependencyName === undefined) {
         hasOtherValueExports = true;
@@ -360,11 +365,7 @@ export class ContainerGenerator {
         file: fileWithoutExtension,
         exportName,
         dependencyName,
-        kind:
-          call?.kind ??
-          (isContainerItem
-            ? ITEM_TYPE_KINDS[type.getAliasSymbol()?.getName() ?? ""]
-            : undefined),
+        kind: call?.kind ?? ITEM_TYPE_KINDS[readMetadata("type") ?? ""],
         dependencies: call?.dependencies,
       });
     }

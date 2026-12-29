@@ -1,7 +1,7 @@
 // Named imports only: a default import of React in the published types would
 // require `esModuleInterop` in the consuming project.
 import { createElement, useSyncExternalStore } from "react";
-import type { ComponentType, FunctionComponent } from "react";
+import type { ComponentType } from "react";
 
 export enum ContainerItemType {
   CONFIG = "CONFIG",
@@ -10,18 +10,17 @@ export enum ContainerItemType {
   HOOK = "HOOK",
 }
 
-export type ContainerDependencies = { [key: string]: any };
+/**
+ * Maps the name of each registered item to its type.
+ *
+ * `any` is deliberate here, and it does not reach the items: as a constraint
+ * it lets TypeScript accept the generated `ContainerDependencies` without
+ * computing each of its properties first. With `unknown`, the items and the
+ * container would be typed from each other in a circle.
+ */
+export type ContainerDependencies = { [name: string]: any };
 
-export type DependencyList<CD extends ContainerDependencies> = readonly Extract<
-  keyof CD,
-  string
->[];
-
-export type DependencySet<
-  CD extends ContainerDependencies,
-  K extends DependencyList<CD>,
-> = Pick<CD, K[number]>;
-
+/** What every registered item carries: its name and its kind. */
 export type ContainerItemMetadata<
   N extends string,
   T extends ContainerItemType,
@@ -32,59 +31,43 @@ export type ContainerItemMetadata<
   };
 };
 
-export type AnyFunction = (...args: any[]) => any;
-
-/** An item that can be created again with other dependencies. */
-export type Overridable<D, I> = {
-  /**
-   * Creates the item with some of its dependencies replaced. The other
-   * dependencies come from the container.
-   *
-   * It returns a new item on every call: call it once, outside of the render
-   * of a component.
-   */
-  withDeps(overrides: Partial<D>): I;
-};
-
-export type FunctionContainerItem<
+/**
+ * A registered function, hook or component.
+ *
+ * It is its implementation `I`, so it is called or rendered like any other,
+ * with one more method to replace some of its dependencies `D`.
+ */
+export type ContainerItem<
   N extends string,
+  T extends ContainerItemType,
   D,
-  F extends AnyFunction = AnyFunction,
-  T extends ContainerItemType = ContainerItemType.FUNCTION,
-> = F & Overridable<D, F> & ContainerItemMetadata<N, T>;
+  I,
+> = I &
+  ContainerItemMetadata<N, T> & {
+    /**
+     * Creates the item with some of its dependencies replaced. The other
+     * dependencies come from the container.
+     *
+     * It returns a new item on every call: call it once, outside of the
+     * render of a component.
+     */
+    withDeps(overrides: Partial<D>): I;
+  };
 
-export type HookContainerItem<
-  N extends string,
-  D,
-  F extends AnyFunction = AnyFunction,
-> = FunctionContainerItem<N, D, F, ContainerItemType.HOOK>;
-
-export type ComponentContainerItem<
-  N extends string,
-  D,
-  P extends {} = {},
-> = FunctionComponent<P> &
-  Overridable<D, ComponentType<P>> &
-  ContainerItemMetadata<N, ContainerItemType.COMPONENT>;
-
-export type ConfigContainerItem<
-  N extends string,
-  C extends Record<string, any> = Record<string, any>,
-> = C & ContainerItemMetadata<N, ContainerItemType.CONFIG>;
-
-export type ContainerItem<N extends string, CD extends ContainerDependencies> =
-  | ComponentContainerItem<N, CD, any>
-  | HookContainerItem<N, CD>
-  | FunctionContainerItem<N, CD>
-  | ConfigContainerItem<N>;
+/** A registered config: the config itself. */
+export type ConfigContainerItem<N extends string, C> = C &
+  ContainerItemMetadata<N, ContainerItemType.CONFIG>;
 
 /** The type an item has for the items that depend on it. */
 export type ExtractedContainerItem<T> =
-  T extends Overridable<any, infer I>
+  T extends ContainerItem<string, ContainerItemType, unknown, infer I>
     ? I
     : T extends ConfigContainerItem<string, infer C>
       ? C
       : never;
+
+// The widest function type: any function is assignable to it.
+type AnyFunction = (...args: never[]) => unknown;
 
 /**
  * Marks a set of overrides as complete: dependencies that are not part of it
@@ -92,14 +75,16 @@ export type ExtractedContainerItem<T> =
  */
 const ISOLATED = Symbol.for("eyeosee.isolated");
 
-type Factory = (dependencies: any) => any;
+// How the container sees an item once its public, precise type is set aside.
+type Dependencies = { [name: string]: unknown };
+type Factory = (dependencies: Dependencies) => unknown;
 
 interface Registration {
   type: ContainerItemType;
   dependencies: readonly string[];
   factory: Factory;
   /** What the factory returned for the dependencies listed in `inputs`. */
-  implementation?: any;
+  implementation?: unknown;
   inputs?: unknown[];
   /** Changes when the implementation, or a hook or function it calls, does. */
   stamp: number;
@@ -137,9 +122,7 @@ function createUnavailableDependency(message: string) {
 }
 
 export class Container<CD extends ContainerDependencies> {
-  private _items: {
-    [name: string]: ContainerItem<string, CD> | undefined;
-  } = {};
+  private _items: { [name: string]: unknown } = {};
   private _registrations: { [name: string]: Registration | undefined } = {};
   private _lastStamp = 0;
 
@@ -161,7 +144,7 @@ export class Container<CD extends ContainerDependencies> {
 
   private _getRefreshVersion = () => this._refreshVersion;
 
-  private _register(name: string, item: ContainerItem<string, CD>) {
+  private _register(name: string, item: unknown) {
     const isRefresh = Object.prototype.hasOwnProperty.call(this._items, name);
 
     this._items[name] = item;
@@ -176,11 +159,12 @@ export class Container<CD extends ContainerDependencies> {
   private _buildDependencies(
     consumer: string,
     dependencies: readonly string[],
-    overrides?: { [name: string]: unknown },
+    overrides?: Dependencies,
   ) {
     const isIsolated =
-      overrides !== undefined && (overrides as any)[ISOLATED] === true;
-    const value: { [name: string]: unknown } = {};
+      overrides !== undefined &&
+      (overrides as { [ISOLATED]?: boolean })[ISOLATED] === true;
+    const value: Dependencies = {};
 
     for (const key of dependencies) {
       const override = overrides?.[key];
@@ -278,20 +262,24 @@ export class Container<CD extends ContainerDependencies> {
    * When a name is registered again with the same type, its item is kept, so
    * that the items that depend on it are not created again. A component then
    * keeps its state when a component it renders is hot-reloaded.
+   *
+   * This is the one place where the precise type of an item, `I`, is
+   * asserted: the public methods below state it, and the item is built to
+   * match it.
    */
   private _registerFactory<I>(
-    name: string,
     type: ContainerItemType,
+    name: string,
     dependencies: readonly string[],
-    factory: Factory,
-    createItem: () => I,
+    // Any factory fits: its dependencies are provided under the names above.
+    factory: (dependencies: never) => unknown,
   ): I {
     const previousType = this._registrations[name]?.type;
 
     this._registrations[name] = {
       type,
       dependencies,
-      factory,
+      factory: factory as Factory,
       stamp: 0,
       childStamps: [],
       checkedVersion: -1,
@@ -299,107 +287,63 @@ export class Container<CD extends ContainerDependencies> {
     };
 
     const item =
-      previousType === type ? (this._items[name] as I) : createItem();
-    this._register(name, item as ContainerItem<string, CD>);
+      previousType === type ? this._items[name] : this._createItem(type, name);
+    this._register(name, item);
 
-    return item;
+    return item as I;
   }
 
-  private _withDeps(name: string, overrides: { [name: string]: unknown }) {
-    const registration = this._registrations[name]!;
+  private _createItem(type: ContainerItemType, name: string) {
+    const item =
+      type === ContainerItemType.COMPONENT
+        ? (props: object) => {
+            // Renders again when a module is hot-reloaded.
+            useSyncExternalStore(
+              this._subscribe,
+              this._getRefreshVersion,
+              this._getRefreshVersion,
+            );
 
-    return registration.factory(
-      this._buildDependencies(name, registration.dependencies, overrides),
-    );
-  }
+            const { implementation, stamp } = this._resolve(name);
 
-  registerComponent<
-    N extends string,
-    P extends {},
-    DL extends DependencyList<CD>,
-  >(
-    name: N,
-    dependencies: DL,
-    factory: (dependencies: DependencySet<CD, DL>) => ComponentType<P>,
-  ) {
-    type Item = ComponentContainerItem<N, DependencySet<CD, DL>, P>;
+            // The key remounts the component when a hook or a function it
+            // calls was replaced: its hook calls and what its effects
+            // captured may have changed.
+            return createElement(implementation as ComponentType<object>, {
+              ...props,
+              key: stamp,
+            });
+          }
+        : (...args: unknown[]) =>
+            (
+              this._resolve(name).implementation as (
+                ...args: unknown[]
+              ) => unknown
+            )(...args);
 
-    return this._registerFactory<Item>(
-      name,
-      ContainerItemType.COMPONENT,
-      dependencies,
-      factory,
-      () => {
-        const WrapperComponent = ((props: P) => {
-          // Renders again when a module is hot-reloaded.
-          useSyncExternalStore(
-            this._subscribe,
-            this._getRefreshVersion,
-            this._getRefreshVersion,
-          );
+    // Development tools show these names.
+    Object.defineProperty(item, "name", { value: name });
 
-          const { implementation, stamp } = this._resolve(name);
+    return Object.assign(item, {
+      ...(type === ContainerItemType.COMPONENT && {
+        displayName: `EyeOSee(${name})`,
+      }),
+      withDeps: (overrides: Dependencies) => {
+        const registration = this._registrations[name]!;
 
-          // The key remounts the component when a hook or a function it calls
-          // was replaced: its hook calls and what its effects captured may
-          // have changed.
-          return createElement(implementation, { ...props, key: stamp });
-        }) as unknown as Item;
-
-        // Development tools show these names.
-        Object.defineProperty(WrapperComponent, "name", { value: name });
-        WrapperComponent.displayName = `EyeOSee(${name})`;
-        WrapperComponent.withDeps = (overrides) =>
-          this._withDeps(name, overrides);
-        WrapperComponent.__containerItemMetadata = {
-          type: ContainerItemType.COMPONENT,
-          name,
-        };
-
-        return WrapperComponent;
+        return registration.factory(
+          this._buildDependencies(name, registration.dependencies, overrides),
+        );
       },
-    );
+      __containerItemMetadata: { type, name },
+    });
   }
 
-  registerFunction<
-    N extends string,
-    F extends AnyFunction,
-    DL extends DependencyList<CD>,
-    T extends ContainerItemType = ContainerItemType.FUNCTION,
-  >(
-    name: N,
-    dependencies: DL,
-    factory: (dependencies: DependencySet<CD, DL>) => F,
-    type: T = ContainerItemType.FUNCTION as T,
-  ) {
-    type Item = FunctionContainerItem<N, DependencySet<CD, DL>, F, T>;
-
-    return this._registerFactory<Item>(
-      name,
-      type,
-      dependencies,
-      factory,
-      () => {
-        const WrapperFunction = ((...args: unknown[]) =>
-          this._resolve(name).implementation(...args)) as Item;
-
-        Object.defineProperty(WrapperFunction, "name", { value: name });
-        WrapperFunction.withDeps = (overrides) =>
-          this._withDeps(name, overrides);
-        WrapperFunction.__containerItemMetadata = {
-          type,
-          name,
-        };
-
-        return WrapperFunction;
-      },
-    );
-  }
-
-  registerConfig<N extends string, C extends Record<string, any>>(
+  /** Registers a plain object, such as the configuration of the application. */
+  registerConfig = <N extends string, C extends object>(
     name: N,
     config: C,
-  ) {
+  ): ConfigContainerItem<N, C> => {
     const configItem = { ...config } as ConfigContainerItem<N, C>;
 
     // Not enumerable, so the injected value has the same keys as the config.
@@ -414,11 +358,103 @@ export class Container<CD extends ContainerDependencies> {
     delete this._registrations[name];
     this._register(name, configItem);
     return configItem;
-  }
+  };
 
-  get<N extends Extract<keyof CD, string>>(
+  /**
+   * Registers a function. The factory receives the dependencies and returns
+   * the function:
+   *
+   * ```ts
+   * export const fetchUser = registerFunction(
+   *   "fetchUser",
+   *   ["CONFIG"],
+   *   ({ CONFIG }) =>
+   *     async (id: number): Promise<User> =>
+   *       fetch(`${CONFIG.API_BASE_URL}/users/${id}`).then((r) => r.json())
+   * );
+   * ```
+   */
+  registerFunction = <
+    N extends string,
+    K extends keyof CD & string,
+    F extends AnyFunction,
+  >(
     name: N,
-  ): ContainerItem<N, CD> | undefined {
-    return this._items[name] as ContainerItem<N, CD>;
+    dependencies: readonly K[],
+    factory: (dependencies: Pick<CD, K>) => F,
+  ): ContainerItem<N, ContainerItemType.FUNCTION, Pick<CD, K>, F> =>
+    this._registerFactory(
+      ContainerItemType.FUNCTION,
+      name,
+      dependencies,
+      factory,
+    );
+
+  /**
+   * Registers a React hook. The factory receives the dependencies and returns
+   * the hook:
+   *
+   * ```ts
+   * export const useUser = registerHook(
+   *   "useUser",
+   *   ["fetchUser"],
+   *   ({ fetchUser }) =>
+   *     function useUser(id: number) {
+   *       // ...
+   *     }
+   * );
+   * ```
+   */
+  registerHook = <
+    N extends string,
+    K extends keyof CD & string,
+    F extends AnyFunction,
+  >(
+    name: N,
+    dependencies: readonly K[],
+    factory: (dependencies: Pick<CD, K>) => F,
+  ): ContainerItem<N, ContainerItemType.HOOK, Pick<CD, K>, F> =>
+    this._registerFactory(ContainerItemType.HOOK, name, dependencies, factory);
+
+  /**
+   * Registers a React component. The factory receives the dependencies and
+   * returns the component:
+   *
+   * ```tsx
+   * export const UserProfile = registerComponent(
+   *   "UserProfile",
+   *   ["useUser"],
+   *   ({ useUser }) =>
+   *     function UserProfile({ id }: { id: number }) {
+   *       const { user } = useUser(id);
+   *       return <span>{user?.name}</span>;
+   *     }
+   * );
+   * ```
+   */
+  registerComponent = <
+    N extends string,
+    K extends keyof CD & string,
+    P extends {} = {},
+  >(
+    name: N,
+    dependencies: readonly K[],
+    factory: (dependencies: Pick<CD, K>) => ComponentType<P>,
+  ): ContainerItem<
+    N,
+    ContainerItemType.COMPONENT,
+    Pick<CD, K>,
+    ComponentType<P>
+  > =>
+    this._registerFactory(
+      ContainerItemType.COMPONENT,
+      name,
+      dependencies,
+      factory,
+    );
+
+  /** Returns the item registered under a name. */
+  get<K extends keyof CD & string>(name: K): CD[K] | undefined {
+    return this._items[name] as CD[K] | undefined;
   }
 }

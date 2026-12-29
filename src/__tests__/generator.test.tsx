@@ -144,6 +144,37 @@ describe("Generator", { timeout: 60_000 }, () => {
     ]);
   });
 
+  it("should find the items that are not registered with a plain call", async () => {
+    // The registration functions are renamed, so only the types of the
+    // exports tell that they are registered items.
+    await project.writeFile(
+      "renamed.tsx",
+      `
+        import React from "react";
+        import * as registry from "./container";
+
+        export const viaNamespace = registry.registerHook(
+          "useRenamed", [], () => () => "renamed"
+        );
+        const register = registry.registerComponent;
+        export const Renamed = register("Renamed", [], () => () => <p />);
+      `,
+    );
+
+    const result = await project
+      .createGenerator()
+      .generate(EYEOSEE_MODULE_NAME);
+
+    expect(
+      result.items
+        .filter((item) => item.file.endsWith("/renamed"))
+        .map((item) => [item.exportName, item.dependencyName, item.kind]),
+    ).toEqual([
+      ["Renamed", "Renamed", "component"],
+      ["viaNamespace", "useRenamed", "hook"],
+    ]);
+  });
+
   it("should not rewrite the container file when its content is unchanged", async () => {
     const generator = project.createGenerator();
     await generator.generate(EYEOSEE_MODULE_NAME);
