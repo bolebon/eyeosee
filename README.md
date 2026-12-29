@@ -40,7 +40,6 @@ Nothing here is typed by hand. `useUser` gets its type from the hook registered 
 - [Hot reload](#hot-reload)
 - [ESLint](#eslint)
 - [Caveats](#caveats)
-- [Migrating from 1.x](#migrating-from-1x)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -426,73 +425,6 @@ Injected dependencies are not reactive values. They are fixed for the lifetime o
 **Circular dependencies.** Two items can depend on each other at runtime, but TypeScript cannot infer each one's type from the other. The generator warns you and names the cycle. If TypeScript then reports an item as implicitly `any`, annotate the return type of one of the implementations.
 
 **Renaming.** The names you pass as strings are checked by TypeScript, but an editor's "rename symbol" does not update them. Renaming an item means changing its registration and the dependency lists that mention it.
-
-## Migrating from 1.x
-
-Version 2 changes how items are registered and how their dependencies are replaced. After upgrading, regenerate the container with `npx eyeosee-generator generate`.
-
-### Registration
-
-The curried call with explicit type arguments becomes a single call with a factory. You no longer write the argument and return types:
-
-```ts
-// 1.x
-export const fetchUser = registerFunction("fetchUser", ["CONFIG"])<
-  [id: number],
-  Promise<User>
->(async (id, deps) => {
-  return fetch(`${deps.CONFIG.API_BASE_URL}/users/${id}`).then((r) => r.json());
-});
-
-// 2.x
-export const fetchUser = registerFunction(
-  "fetchUser",
-  ["CONFIG"],
-  ({ CONFIG }) =>
-    async (id: number): Promise<User> =>
-      fetch(`${CONFIG.API_BASE_URL}/users/${id}`).then((r) => r.json()),
-);
-```
-
-Components no longer receive a `__deps` prop:
-
-```tsx
-// 1.x
-export const UserProfile = registerComponent("UserProfile", ["useUser"])<Props>(
-  ({ id, __deps }) => {
-    const { user } = __deps.useUser(id);
-    // ...
-  },
-);
-
-// 2.x
-export const UserProfile = registerComponent(
-  "UserProfile",
-  ["useUser"],
-  ({ useUser }) =>
-    function UserProfile({ id }: Props) {
-      const { user } = useUser(id);
-      // ...
-    },
-);
-```
-
-### Replacing dependencies
-
-The trailing argument on functions and hooks and the `__deps` prop on components are gone. Use `withDeps`:
-
-| 1.x                                            | 2.x                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------------------- |
-| `fetchUser(42, { CONFIG })`                    | `fetchUser.withDeps({ CONFIG })(42)`                                      |
-| `useUser(42, { fetchUser })`                   | `useUser.withDeps({ fetchUser })(42)`                                     |
-| `<UserProfile id={42} __deps={{ useUser }} />` | `const Test = UserProfile.withDeps({ useUser })`, then `<Test id={42} />` |
-
-### Smaller changes
-
-- Remove `deps` from the dependency arrays of your hooks. Dependencies are now captured once by the factory.
-- Using a dependency that is not registered throws an error that names it. In 1.x it was silently `undefined`.
-- The generator fails when a name is registered twice. In 1.x the last registration won.
-- There are fewer exported types. `ContainerItem` replaces `FunctionContainerItem`, `HookContainerItem` and `ComponentContainerItem`. `DependencyList` and `DependencySet` are gone.
 
 ## Contributing
 
