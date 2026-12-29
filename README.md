@@ -520,6 +520,7 @@ export const UserProfile = registerComponent(
 - Dependencies captured by a factory are constants. Remove `deps` from the dependency lists of `useEffect`, `useMemo` and `useCallback`.
 - Using a dependency that is not registered throws a descriptive error. In 1.x it was `undefined`.
 - The generator fails when a name is registered twice. In 1.x the last registration won silently.
+- The exported types are fewer. `ContainerItem` replaces `FunctionContainerItem`, `HookContainerItem` and `ComponentContainerItem`, and `DependencyList` and `DependencySet` are removed.
 - Generate the container again after upgrading: `npx eyeosee-generator generate`.
 
 ## 🙌 Contributing
@@ -529,16 +530,22 @@ Contributions are welcome! Feel free to open issues or submit pull requests.
 ```bash
 yarn install       # install the dependencies
 yarn example       # run the example app against the sources of the library
-yarn test          # run the unit tests in watch mode
+yarn test          # run the unit tests and the type tests in watch mode
 yarn test:e2e      # run the browser tests (first run: npx playwright install chromium)
 yarn lint          # lint the code
 yarn typecheck     # type-check the library, its tests and the example
 yarn format        # format the code with Prettier
 yarn build         # type-check and build the package
-yarn check:package # check the entry points of the built package
+yarn check:package # check the entry points and the types of the built package
 ```
 
-The example app in `examples/basic` imports the library from `src`, so it is the quickest way to try a change. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): releases and the changelog are generated from them.
+The example app in `examples/basic` imports the library from `src`, so it is the quickest way to try a change.
+
+Type inference is tested automatically, in three places:
+
+- `src/__tests__/types.test-d.ts` asserts on types with `expectTypeOf`. Vitest runs it through the type checker.
+- `src/__tests__/inference.test.ts` generates the container of a fixture application, then reads the types and the compile errors that TypeScript reports for it.
+- `examples/basic/types.typecheck.ts` is compiled against the sources by `yarn typecheck`, and against the built declarations by `yarn check:package`. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): releases and the changelog are generated from them.
 
 ## 📄 License
 

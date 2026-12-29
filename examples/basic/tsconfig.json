@@ -12,5 +12,5 @@
       "eyeosee": ["../../src/index.ts"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "types.typecheck.ts"]
 }
