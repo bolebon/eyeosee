@@ -10,7 +10,17 @@ export default defineConfig({
   plugins: [
     react(),
     eyeoseeVitePlugin({
+      name: "Main",
       includes: ["src/**/*.ts", "src/**/*.tsx"],
+      excludes: ["src/admin/**"],
+    }),
+    // The admin area has a container of its own, so that it is only loaded
+    // when it is opened.
+    eyeoseeVitePlugin({
+      name: "Admin",
+      includes: ["src/admin/**/*.ts", "src/admin/**/*.tsx"],
+      excludes: [],
+      containerPath: "./src/admin/admin-container.gen.ts",
     }),
   ],
   resolve: {

@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { registerComponent } from "./eyeosee-container.gen";
+
+// The admin area is registered in its own container: see src/admin.
+const Admin = lazy(() => import("./admin"));
 
 export const App = registerComponent(
   "App",
@@ -8,6 +11,7 @@ export const App = registerComponent(
     function App() {
       const [name, setName] = useState("World");
       const [visits, setVisits] = useState(0);
+      const [isAdminOpen, setIsAdminOpen] = useState(false);
 
       return (
         <main>
@@ -24,6 +28,14 @@ export const App = registerComponent(
             Visits: {visits}
           </button>
           <Greeting name={name} />
+          <button data-testid="open-admin" onClick={() => setIsAdminOpen(true)}>
+            Open the admin area
+          </button>
+          {isAdminOpen && (
+            <Suspense fallback={<p>Loading the admin area...</p>}>
+              <Admin />
+            </Suspense>
+          )}
         </main>
       );
     },

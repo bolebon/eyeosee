@@ -10,6 +10,8 @@ import { container } from "./src/eyeosee-container.gen";
 import { formatGreeting } from "./src/formatGreeting";
 import { Greeting } from "./src/Greeting";
 import { useGreeting } from "./src/useGreeting";
+import type { ContainerDependencies as AdminDependencies } from "./src/admin/admin-container.gen";
+import { AdminPanel } from "./src/admin/AdminPanel";
 
 // The generated container lists every item with the type of its implementation.
 expectTypeOf<keyof ContainerDependencies>().toEqualTypeOf<
@@ -28,6 +30,17 @@ expectTypeOf<ContainerDependencies["formatGreeting"]>().toEqualTypeOf<
 expectTypeOf<ContainerDependencies["useGreeting"]>().toEqualTypeOf<
   (name: string) => string
 >();
+
+// The admin area has its own container, with its own items only.
+expectTypeOf<keyof AdminDependencies>().toEqualTypeOf<
+  "AdminPanel" | "formatRole"
+>();
+expectTypeOf<AdminDependencies["formatRole"]>().toEqualTypeOf<
+  (role: string) => string
+>();
+expectTypeOf(AdminPanel).not.toBeAny();
+// @ts-expect-error an item of the main container is not a dependency here
+AdminPanel.withDeps({ formatGreeting: () => "" });
 
 // The registered items are typed from their implementation, never as `any`.
 expectTypeOf(config).not.toBeAny();

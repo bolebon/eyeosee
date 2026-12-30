@@ -1,53 +1,20 @@
-import { ChildProcess, spawn } from "child_process";
-import fs from "fs/promises";
-import path from "path";
 import { Browser, chromium, Page } from "playwright";
+import { copyExampleApp, ExampleApp } from "./helpers/example-app";
 
-// The test edits source files, so it works on a copy of the example. The copy
-// sits next to the example so that its relative paths stay valid.
-const EXAMPLE_DIR = path.resolve(__dirname, "../examples/basic");
-const WORK_DIR = path.resolve(__dirname, "../examples/.tmp-hot-reload");
-const VITE_BIN = path.resolve(__dirname, "../node_modules/vite/bin/vite.js");
-
-let server: ChildProcess;
-let serverOutput = "";
+let app: ExampleApp;
 let browser: Browser;
 let page: Page;
 let pageLoads = 0;
 
-async function editFile(file: string, from: string, to: string) {
-  const filePath = path.join(WORK_DIR, "src", file);
-  const content = await fs.readFile(filePath, "utf8");
-
-  expect(content).toContain(from);
-  await fs.writeFile(filePath, content.replace(from, to));
-}
+const editFile = (file: string, from: string, to: string) =>
+  app.editFile(file, from, to);
 
 const text = (testId: string) => page.getByTestId(testId).textContent();
 
 describe("Hot reload", () => {
   beforeAll(async () => {
-    await fs.rm(WORK_DIR, { recursive: true, force: true });
-    await fs.cp(EXAMPLE_DIR, WORK_DIR, { recursive: true });
-
-    server = spawn(process.execPath, [VITE_BIN, "--port", "0"], {
-      cwd: WORK_DIR,
-      env: { ...process.env, NO_COLOR: "1" },
-    });
-    const url = await new Promise<string>((resolve, reject) => {
-      const onData = (chunk: Buffer) => {
-        serverOutput += chunk.toString();
-        const match = serverOutput.match(/Local:\s+(http:\/\/\S+)/);
-        if (match) {
-          resolve(match[1]);
-        }
-      };
-      server.stdout!.on("data", onData);
-      server.stderr!.on("data", onData);
-      server.on("exit", (code) =>
-        reject(new Error(`The dev server stopped (${code}):\n${serverOutput}`)),
-      );
-    });
+    app = await copyExampleApp("hot-reload");
+    const url = await app.startDevServer();
 
     browser = await chromium.launch();
     page = await browser.newPage();
@@ -63,8 +30,7 @@ describe("Hot reload", () => {
 
   afterAll(async () => {
     await browser?.close();
-    server?.kill();
-    await fs.rm(WORK_DIR, { recursive: true, force: true });
+    await app?.remove();
   });
 
   it("should render the application", async () => {
@@ -126,7 +92,7 @@ describe("Hot reload", () => {
   });
 
   it("should not have reported an error in the dev server", () => {
-    expect(serverOutput).not.toMatch(/error/i);
-    expect(serverOutput).not.toContain("page reload");
+    expect(app.serverOutput()).not.toMatch(/error/i);
+    expect(app.serverOutput()).not.toContain("page reload");
   });
 });

@@ -409,6 +409,8 @@ A container loads all of its modules when it is initialized. That is fine for mo
 
 If part of your app should only load on demand, such as an admin area, give it a container of its own. Each container is a separate generated file, built from its own set of source files.
 
+The example app in `examples/basic` is set up this way.
+
 ### Generating them
 
 With the Vite plugin, add one instance per container:
