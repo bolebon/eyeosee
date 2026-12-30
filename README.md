@@ -1,70 +1,67 @@
-# 👁️ EyeOSee
+# EyeOSee
 
-Simplify dependency injection in React with ease and type safety.
+Dependency injection for React, with types inferred from your code.
 
-## 📚 Table of Contents
+In most React apps, a component imports its hooks, the hooks import their helpers, and the helpers import the configuration. That makes each piece hard to test on its own: to render one component you end up mocking modules several imports away.
 
-1. [✨ Why EyeOSee?](#-why-eyeosee)
-2. [🚀 Features](#-features)
-3. [📦 Installation](#-installation)
-4. [🏁 Getting Started](#-getting-started)
-5. [⚙️ Core Concepts](#%EF%B8%8F-core-concepts)
-6. [💡 Usage Examples](#-usage-examples)
-7. [🧪 Testing](#-testing)
-8. [📌 Conclusion](#-conclusion)
-9. [🙌 Contributing](#-contributing)
-10. [📄 License](#-license)
+With EyeOSee, each piece declares what it needs by name instead of importing it. The app wires the real implementations together, and a test swaps in whatever it wants:
 
-## ✨ Why EyeOSee?
+```tsx
+// UserProfile.tsx
+export const UserProfile = registerComponent(
+  "UserProfile",
+  ["useUser"],
+  ({ useUser }) =>
+    function UserProfile({ id }: { id: number }) {
+      const { user } = useUser(id);
+      return <span>{user?.name ?? "Loading..."}</span>;
+    },
+);
 
-Imagine building a React app where your components, hooks, and helpers are seamlessly organized, effortlessly tested, and elegantly managed. **EyeOSee** makes this vision a reality by introducing a simple, type-safe dependency injection system for React projects.
+// UserProfile.test.tsx
+const TestUserProfile = UserProfile.withDeps({
+  useUser: () => ({ isLoading: false, user: { id: 42, name: "John" } }),
+});
 
-Without EyeOSee, managing dependencies in a React app can become a tangled web:
+render(<TestUserProfile id={42} />);
+```
 
-- Components tightly coupled to hooks and utilities.
-- Hard-to-mock dependencies, making unit testing a nightmare.
-- Growing codebases that become difficult to maintain.
+Nothing here is typed by hand. `useUser` gets its type from the hook registered under that name, and the mock passed to `withDeps` is checked against it.
 
-**EyeOSee** solves this by providing a smooth, automated way to inject dependencies, keeping your code modular and testable.
+## Contents
 
-## 🚀 Features
+- [Installation](#installation)
+- [Setup](#setup)
+- [Registering things](#registering-things)
+- [Testing](#testing)
+- [How it works](#how-it-works)
+- [Command line](#command-line)
+- [Bundler plugins](#bundler-plugins)
+- [Several containers](#several-containers)
+- [Hot reload](#hot-reload)
+- [ESLint](#eslint)
+- [Caveats](#caveats)
+- [Contributing](#contributing)
+- [License](#license)
 
-- 🛠 **Effortless Dependency Injection** - Simplify how your React components, hooks, and helpers connect.
-- 🧩 **Seamless Separation of Concerns** - Cleanly split logic for better maintainability.
-- 🔒 **TypeScript Native** - Fully type-safe for confident coding.
-- 🧪 **Testing Made Simple** - Isolate and test each piece independently.
-
-## 📦 Installation
-
-Install EyeOSee using your favorite package manager:
+## Installation
 
 ```bash
 npm install eyeosee
-# or
-yarn add eyeosee
 ```
 
-## 🏁 Getting Started
+EyeOSee works with React 18 and 19, and expects a TypeScript project.
 
-### 1️⃣ Generate the Container
+## Setup
 
-Your application's dependencies live in a container. Generate it easily:
+EyeOSee generates one file, `src/eyeosee-container.gen.ts`, which this guide calls the container. It knows every registered item and its type, and it exports the functions you register items with. You never edit it.
 
-**Using CLI:**
+### With Vite
 
-```bash
-npx eyeosee-generator generate
-```
+Add the plugin, and the container stays up to date while the dev server runs:
 
-📂 This will create a file named `eyeosee-container.gen.ts` in your `src` directory.
-
-**Using Bundler Plugins:**
-
-Keep your container updated automatically using the EyeOSee bundler plugins.
-
-**For Vite:**
-
-```typescript
+```ts
+// vite.config.ts
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { eyeoseeVitePlugin } from "eyeosee/bundler";
@@ -73,434 +70,485 @@ export default defineConfig({
   plugins: [
     react(),
     eyeoseeVitePlugin({
-      // Source files to generate the container from
       includes: ["src/**/*.ts", "src/**/*.tsx"],
     }),
   ],
 });
 ```
 
-**For Webpack:**
+### With Webpack
 
-```javascript
-const path = require("path");
+```js
+// webpack.config.js
 const { eyeoseeWebpackPlugin } = require("eyeosee/bundler");
 
 module.exports = {
-  entry: "./src/index.jsx",
-  output: {
-    path: path.resolve(__dirname, "dist"),
-    filename: "bundle.js",
-  },
+  // ...
   plugins: [
     new eyeoseeWebpackPlugin({
-      // Source files to generate the container from
       includes: ["src/**/*.ts", "src/**/*.tsx"],
     }),
   ],
 };
 ```
 
-⚠️ _Note: Webpack requires restarting the dev server when adding new files._
+The Webpack plugin needs a restart of the dev server to pick up new files.
 
-## ⚙️ Core Concepts
+### Without a bundler plugin
 
-At the heart of EyeOSee is its **container system**, designed to manage and inject dependencies seamlessly. Here's a detailed breakdown of its core components:
+Run the generator yourself, once or in watch mode:
 
-### 🗂️ The container
-
-- **`container`** – The central instance that holds all registered dependencies. Think of it as a smart registry for your app's logic.
-- **`ContainerDependencies`** – A TypeScript type that maps all registered dependencies in the container. This provides full type safety and ensures consistent use of dependencies across your project.
-
-### 📝 Registration functions
-
-EyeOSee provides intuitive functions to register different kinds of dependencies:
-
-- **`registerConfig`** → Registers parameters meant to be injected.
-- **`registerFunction`** → Registers utility/helper functions.
-- **`registerHook`** → Registers React hooks for dependency injection.
-- **`registerComponent`** → Registers React components with injected dependencies.
-
-### ⚡ Initialization utils
-
-- **`initContainer`** – An asynchronous function that initializes the container. It ensures that all dependencies are registered and ready to be used.
-- **`ContainerInitializer`** – A React component that wraps your app. It only renders its children after the container is fully initialized, ensuring a safe and stable dependency environment.
-
-## 💡 Usage Examples
-
-Let’s walk through a practical example of how EyeOSee can simplify dependency management and testing in your React application. Imagine we want to build a **User Profile** feature that fetches user data from an API and displays it.
-
-### 🏗️ Project Structure
-
-To follow the **Single Responsibility Principle**, we'll split the logic into:
-
-1. **`config`** – An object containing the configuration.
-2. **`fetchUser`** – A function to handle the API call.
-3. **`useUser`** – A custom hook to manage data fetching and loading states.
-4. **`UserProfile`** – A React component that displays the user data.
-
-Without EyeOSee, these entities would tightly import each other, making unit testing cumbersome. With EyeOSee, we inject dependencies, making everything more modular and easier to test.
-
-### 1️⃣ Setting the `config` object
-
-```typescript
-import { registerConfig } from "./eyeosee-container.gen";
-
-// ✅ Register the CONFIG object in the container
-// This makes the object available for dependency injection.
-export const config = registerConfig("CONFIG", {
-  API_BASE_URL: "https://my-api.com"
-})
+```bash
+npx eyeosee-generator generate
+npx eyeosee-generator generate --watch
 ```
 
-**🔍 Explanation:**
+### Commit the container
 
-- **Dependency Injection:**: `registerConfig` makes `CONFIG` object available for injection
+We recommend committing the generated file. Your editor and `tsc` then work straight after a clone, with no extra step. To make sure it never goes stale, add this to your CI:
 
-### 2️⃣ Creating the `fetchUser` Function
+```bash
+npx eyeosee-generator generate --check
+```
 
-```typescript
+It fails if the file on disk differs from what the generator would write.
+
+### Render inside `ContainerInitializer`
+
+The container loads the registered modules asynchronously. Wrap your app in `ContainerInitializer`, which shows a fallback until they are ready:
+
+```tsx
+// main.tsx
+import { createRoot } from "react-dom/client";
+import { ContainerInitializer } from "./eyeosee-container.gen";
+import { UserProfile } from "./UserProfile";
+
+createRoot(document.getElementById("root")!).render(
+  <ContainerInitializer fallback={<p>Loading...</p>}>
+    <UserProfile id={42} />
+  </ContainerInitializer>,
+);
+```
+
+If a module fails to load, `ContainerInitializer` throws the error while rendering, so an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) above it can show something useful. You can also pass an `onError` callback, for logging.
+
+## Registering things
+
+There are four kinds of items: configs, functions, hooks and components. The examples below build a small feature that loads a user and displays it.
+
+### A config
+
+A config is a plain object.
+
+```ts
+// config.ts
+import { registerConfig } from "./eyeosee-container.gen";
+
+export const config = registerConfig("CONFIG", {
+  API_BASE_URL: "https://my-api.com",
+});
+```
+
+### A function
+
+Everything else is registered with three arguments: a name, the names of its dependencies, and a factory. The factory receives the dependencies and returns the actual implementation.
+
+```ts
+// fetchUser.ts
 import { registerFunction } from "./eyeosee-container.gen";
 
-// ✅ Define the User type to ensure type safety across the app
-// This prevents errors when dealing with user data.
-type User = {
+export type User = {
   id: number;
   name: string;
   avatarUrl: string;
 };
 
-// ✅ Register the fetchUser function in the container
-// This makes the function available for dependency injection.
 export const fetchUser = registerFunction(
   "fetchUser",
-  ["CONFIG"] // 💉 Inject CONFIG in the dependencies
-)<
-  [id: number], // 📝 Arguments: a `number` argument for user ID
-  Promise<User> // 📝 Return type: a Promise resolving to a `User` object
->(async (id, deps) => {
-  // 🌐 Perform the API call to fetch user data
-  return await fetch(`${deps.CONFIG.API_BASE_URL}/users/${id}`).then((r) => r.json());
-});
+  ["CONFIG"],
+  ({ CONFIG }) =>
+    async (id: number): Promise<User> => {
+      const response = await fetch(`${CONFIG.API_BASE_URL}/users/${id}`);
+      return response.json();
+    },
+);
 ```
 
-**🔍 Explanation:**
+What you get back is the function itself. `fetchUser` has the type `(id: number) => Promise<User>`, and you call it like any other function.
 
-- **Typed Arguments:** `[id: number]` defines that the function expects a number as input.
-- **Typed Return:** `Promise<User>` enforces that the function returns a `User` object wrapped in a promise.
-- **Dependency Injection:** `fetchUser` recieves the `CONFIG` object in the `deps` argument.
+### A hook
 
-### 3️⃣ Creating the `useUser` Hook
-
-```typescript
-import { useState, useEffect } from "react";
+```ts
+// useUser.ts
+import { useEffect, useState } from "react";
 import { registerHook } from "./eyeosee-container.gen";
 import type { User } from "./fetchUser";
 
-// ✅ Define the state type to manage user data and loading state
 export type UserState = {
   user?: User;
   isLoading: boolean;
 };
 
-// ✅ Register the useUser hook with fetchUser as a dependency
-export const useUser = registerHook("useUser", ["fetchUser"])<
-  [id: number], // 📝 Arguments: a `number` argument for user ID
-  UserState // Return type: a `UserState` object
->((id, deps) => {
-  const [state, setState] = useState<UserState>({
-    user: undefined,
-    isLoading: true,
-  });
+export const useUser = registerHook(
+  "useUser",
+  ["fetchUser"],
+  ({ fetchUser }) =>
+    function useUser(id: number): UserState {
+      const [state, setState] = useState<UserState>({ isLoading: true });
 
-  useEffect(() => {
-    setState({ user: undefined, isLoading: true });
+      useEffect(() => {
+        setState({ isLoading: true });
+        fetchUser(id).then((user) => setState({ user, isLoading: false }));
+      }, [id]);
 
-    // 🗣️ Calls "fetchUser" from the "deps" paramater automatically
-    // appended in the hook's arguments
-    deps.fetchUser(id).then((user) => {
-      setState({ user, isLoading: false });
-    });
-  }, [id]);
-
-  return state;
-});
+      return state;
+    },
+);
 ```
 
-**🔍 Explanation:**
+Notice that this file imports a type from `fetchUser.ts`, but not the function. The function arrives through the factory.
 
-- **Typed Arguments:** `[id: number]` is the list of arguments expected by the hook.
-- **Typed Return:** `UserState` is the return type of the hook.
-- **Dependency Injection:** `fetchUser` is injected using `deps` to avoid direct imports.
+### A component
 
-### 4️⃣ Creating the `UserProfile` Component
+```tsx
+// UserProfile.tsx
+import { registerComponent } from "./eyeosee-container.gen";
 
-```typescript
-import { registerComponent } from './eyeosee-container.gen';
-
-// ✅ Define props for the UserProfile component
-// This ensures that only the correct props can be passed to the component.
 type UserProfileProps = {
   id: number;
 };
 
-// ✅ Register the UserProfile component and inject the useUser hook
-export const UserProfile = registerComponent("UserProfile", ["useUser"])
-<UserProfileProps>(({ id, __deps }) => {
-  // 🔌 Injected useUser hook is accessed via __deps that is
-  // automatically added to component's props
-  const { user, isLoading } = __deps.useUser(id);
+export const UserProfile = registerComponent(
+  "UserProfile",
+  ["useUser"],
+  ({ useUser }) =>
+    function UserProfile({ id }: UserProfileProps) {
+      const { user, isLoading } = useUser(id);
 
-  if (isLoading) {
-    return <span>Loading...</span>; // ⏳ Show loading state
-  }
+      if (isLoading || !user) {
+        return <span>Loading...</span>;
+      }
 
-  // ✅ Display user data when loaded
-  return (
-    <div>
-      <img data-testid="avatar" src={user.avatarUrl} alt={user.name} />
-      <span data-testid="name">{user.name}</span>
-    </div>
-  );
-});
-```
-
-**🔍 Explanation:**
-
-- **Typed Props:** `<UserProfileProps>` strictly defines props expected by the component.
-- **Dependency Injection:** `useUser` is injected using `__deps` to avoid direct imports.
-
-### 4️⃣ Rendering the Component
-
-```typescript
-import React from 'react';
-import ReactDOM from 'react-dom';
-import { ContainerInitializer } from './eyeosee-container.gen';
-import { UserProfile } from './UserProfile';
-
-const rootElement = document.getElementById("root")!;
-
-// 🚀 Initialize the app with the dependency container
-ReactDOM.createRoot(rootElement).render(
-  <React.StrictMode>
-    {/* 🔄 Ensure the container is ready before rendering components */}
-    <ContainerInitializer fallback={<p>Loading container...</p>}>
-      <UserProfile id={42} />
-    </ContainerInitializer>
-  </React.StrictMode>
+      return (
+        <div>
+          <img data-testid="avatar" src={user.avatarUrl} alt={user.name} />
+          <span data-testid="name">{user.name}</span>
+        </div>
+      );
+    },
 );
 ```
 
-**🔍 Explanation:**
+### Two habits worth keeping
 
-- **`ContainerInitializer`:** Ensures dependencies are ready before rendering.
-- **Fallback UI:** Displays a loading message while initializing the container.
+Destructure the dependencies in the factory's parameters, and give the implementation a name (`function useUser`, `function UserProfile`), as in the examples above. React DevTools and stack traces then show real names, and the [hooks lint rules](#eslint) keep working.
 
-## 🧪 Testing
+## Testing
 
-Now that we have set up dependency injection with EyeOSee, let's explore how it simplifies testing in our React applications. By isolating dependencies, EyeOSee makes unit tests more reliable and easier to write.
+Every function, hook and component has a `withDeps` method. It builds the same item with some of its dependencies replaced.
 
-### 1️⃣ Testing the `fetchUser` Function
+### A function
 
-As the `fetchUser` doesn't have any dependencies, we can test it as we would test any regular function.
-In our case, as this function performs network calls, we can simply mock them using a library like `nock`.
-
-```typescript
-import { beforeAll, test, expect } from "vitest";
-import nock from "nock";
-import { initContainer } from "./eyeosee-container.gen";
+```ts
+import { expect, test, vi } from "vitest";
 import { fetchUser } from "./fetchUser";
 
-// ✅ Initialize the container before running tests
-beforeAll(initContainer);
+const john = {
+  id: 42,
+  name: "John Smith",
+  avatarUrl: "https://cdn.acme.com/users/42.png",
+};
 
-test("fetchUser fetches the user data", async () => {
-  const TEST_API_URL = "https://my-api.test";
-
-  // 🔍 Mock the API call
-  const scope = nock(TEST_API_URL).get("/users/42").reply(200, {
-    id: 42,
-    name: "John Smith",
-    avatarUrl: "https://cdn.acme.com/users/42.png",
+test("fetchUser calls the configured API", async () => {
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json(john));
+  const fetchTestUser = fetchUser.withDeps({
+    CONFIG: { API_BASE_URL: "https://my-api.test" },
   });
 
-  // 📥 Call the fetchUser function
-  const user = await fetchUser(42, {
-    // Override the value of the CONFIG object to provide
-    // our own value
-    CONFIG: { API_BASE_URL: TEST_API_URL }
-  });
-
-  // ✅ Ensure the mock API was called
-  scope.done();
-
-  // 🧐 Validate the result
-  expect(user).toEqual({
-    id: 42,
-    name: "John Smith",
-    avatarUrl: "https://cdn.acme.com/users/42.png",
-  });
+  expect(await fetchTestUser(42)).toEqual(john);
+  expect(fetchMock).toHaveBeenCalledWith("https://my-api.test/users/42");
 });
 ```
 
-**🔎 Explanation:**
+### A hook
 
-- **`beforeAll(initContainer)`** ensures the dependency container is initialized before tests run.
-- **`nock`** mocks the external API, eliminating real network calls.
-- The test verifies that `fetchUser` properly retrieves and formats user data.
-- The value of a dependency can be overriden when calling the function
-
-### 2️⃣ Testing the `useUser` Hook in Isolation
-
-Hooks often have dependencies that make them tricky to test. With EyeOSee, you can override dependencies to isolate the hook logic.
-
-```typescript
-import { beforeAll, test, expect } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
-import { initContainer } from "./eyeosee-container.gen";
+```ts
+import { expect, test } from "vitest";
+import { renderHook, waitFor } from "@testing-library/react";
 import { useUser } from "./useUser";
-import type { User } from "./fetchUser";
 
-// ✅ Initialize the container
-beforeAll(initContainer);
-
-test("useUser loads user data", async () => {
-  // 🔧 Create a mock promise
-  const { promise, resolve } = Promise.withResolvers<User>();
-
-  // 🧪 Render the hook with a mock dependency
-  const { result } = renderHook(() =>
-    useUser(42, {
-      fetchUser: (id) => {
-        expect(id).toEqual(42);
-        return promise;
-      },
-    })
-  );
-
-  // ⏳ Assert initial loading state
-  expect(result.current).toEqual({ isLoading: true, user: undefined });
-
-  // 🔄 Simulate the promise resolving
-  act(() => {
-    resolve({
-      id: 42,
-      name: "John Smith",
-      avatarUrl: "https://cdn.acme.com/users/42.png",
-    });
+test("useUser loads the user", async () => {
+  const useTestUser = useUser.withDeps({
+    fetchUser: async (id) => {
+      expect(id).toEqual(42);
+      return john;
+    },
   });
 
+  const { result } = renderHook(() => useTestUser(42));
+
+  expect(result.current).toEqual({ isLoading: true });
   await waitFor(() => {
-    // ✅ Check if the hook updated correctly
-    expect(result.current).toEqual({
-      isLoading: false,
-      user: {
-        id: 42,
-        name: "John Smith",
-        avatarUrl: "https://cdn.acme.com/users/42.png",
-      },
-    });
+    expect(result.current).toEqual({ isLoading: false, user: john });
   });
 });
 ```
 
-**🔎 Explanation:**
+The mock is type-checked. Here `id` is a `number` without any annotation, and returning something that is not a `User` would not compile.
 
-- The hook is rendered with a mocked `fetchUser` function.
-- By manually resolving the promise, we simulate async data fetching.
-- This isolates and tests the hook without real API calls.
+### A component
 
-### 3️⃣ Testing the `UserProfile` Component
-
-Components often combine multiple pieces of logic, but with EyeOSee, we can easily mock dependencies to isolate the UI logic.
-
-```typescript
-import { beforeAll, test, expect } from "vitest";
+```tsx
+import { expect, test } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { initContainer } from "./eyeosee-container.gen";
 import { UserProfile } from "./UserProfile";
 
-// ✅ Initialize the container
-beforeAll(initContainer);
+test("UserProfile shows a loading state", () => {
+  const TestUserProfile = UserProfile.withDeps({
+    useUser: () => ({ isLoading: true }),
+  });
 
-test("UserProfile displays a loading state", () => {
-  // 🧪 Render with mocked loading state
-  render(
-    <UserProfile
-      id={42}
-      __deps={{
-        useUser: (id) => {
-          // 🧐 Verify that the right id is passed
-          expect(id).toEqual(42);
+  render(<TestUserProfile id={42} />);
 
-          return { isLoading: true, user: undefined };
-        },
-      }}
-    />
-  );
-
-  // 🔍 Check for loading indicator
   expect(screen.getByText("Loading...")).toBeInTheDocument();
 });
 
-test("UserProfile displays user data", () => {
-  // 🧪 Render with mock user data
-  render(
-    <UserProfile
-      id={42}
-      __deps={{
-        useUser: () => ({
-          isLoading: false,
-          user: {
-            id: 42,
-            name: "John Smith",
-            avatarUrl: "https://cdn.acme.com/users/42.png",
-          },
-        }),
-      }}
-    />
-  );
+test("UserProfile shows the user", () => {
+  const TestUserProfile = UserProfile.withDeps({
+    useUser: () => ({ isLoading: false, user: john }),
+  });
 
-  // 🧐 Verify the displayed content
+  render(<TestUserProfile id={42} />);
+
   expect(screen.getByTestId("name")).toHaveTextContent("John Smith");
-  expect(screen.getByTestId("avatar")).toHaveAttribute(
-    "src",
-    "https://cdn.acme.com/users/42.png"
-  );
 });
 ```
 
-**🔎 Explanation:**
+`withDeps` builds a new item each time it is called, so call it once per test rather than inside a component's render.
 
-- We mock the `useUser` hook to control the component's state.
-- The component is tested in both the loading and loaded states.
+### What about the dependencies you don't replace?
 
-By injecting mock implementations of dependencies, EyeOSee simplifies component testing. No need to worry about internal state transitions—just focus on the component behavior!
+They come from the container. If the container has been initialized, that means the real implementation. If it has not, the dependency throws when it is used, with a message that says which one is missing.
 
-## 📌 Conclusion
+A unit test that replaces everything its subject actually uses therefore needs no setup at all. If you want a guarantee that nothing real is reached, wrap the replacements in `isolated()`:
 
-EyeOSee empowers React developers to build scalable, maintainable, and testable applications by introducing a seamless dependency injection system. Here’s why EyeOSee stands out:
+```tsx
+import { isolated } from "eyeosee/testing";
 
-### 🎯 Key Advantages
+const TestUserProfile = UserProfile.withDeps(
+  isolated({
+    useUser: () => ({ isLoading: false, user: john }),
+  }),
+);
+```
 
-- **Simplified Dependency Management:** Automatically manage and inject dependencies without cluttered imports.
-- **Enhanced Type Safety:** Define clear input and output types for functions, hooks, and components, reducing runtime errors.
-- **Streamlined Testing:** Effortlessly mock dependencies, enabling isolated and reliable unit tests.
-- **Improved Code Organization:** Promote clean architecture by separating concerns between helpers, hooks, and components.
-- **Scalability:** Easily adapt and extend applications without introducing tight coupling or complex refactoring.
+With `isolated()`, any dependency you did not list throws when it is used, even if the container is initialized.
 
-By leveraging EyeOSee, you ensure that your React projects are more modular, flexible, and robust. Whether you’re working on small features or large-scale applications, EyeOSee makes dependency management clear and hassle-free.
+### Testing several pieces together
 
-So, why wait? Start building cleaner, more maintainable React apps today with **EyeOSee**! 👁️✨
+For an integration test, load the real implementations first:
 
-## 🙌 Contributing
+```ts
+import { beforeAll } from "vitest";
+import { initContainer } from "./eyeosee-container.gen";
 
-Contributions are welcome! Feel free to open issues or submit pull requests.
+beforeAll(initContainer);
+```
 
-## 📄 License
+## How it works
 
-MIT License. Use it freely and responsibly.
+The generator reads your source files and looks for exports created by one of the `register` functions. For each one it records the name it was registered under and the module it lives in. Then it writes the container: a `ContainerDependencies` type that maps every name to the type of its item, the `register` functions bound to that type, and an `initContainer` function that imports all those modules.
 
----
+That type is where the inference comes from. When you write `["useUser"]`, TypeScript looks up `useUser` in `ContainerDependencies` and types the factory's parameter accordingly. A name that does not exist is a compile error, with a suggestion if you made a typo.
 
-Happy Coding! 💙
+A few things follow from this design:
+
+- **Names are unique.** The generator refuses to write a container in which two items share a name, and tells you where both are.
+- **Registration order does not matter.** A factory runs the first time its item is used, not when the module is loaded.
+- **Registered items are ordinary values.** You can call `fetchUser(42)` or render `<UserProfile id={42} />` from anywhere, including code that knows nothing about EyeOSee.
+- **Your editor follows the types to the source.** "Go to definition" on an injected dependency offers its implementation, and its doc comment shows on hover.
+
+## Command line
+
+```bash
+npx eyeosee-generator generate [options]
+```
+
+| Option              | Default                          | Description                                                |
+| ------------------- | -------------------------------- | ---------------------------------------------------------- |
+| `--includedFiles`   | `./src/**/*.ts` `./src/**/*.tsx` | Files to look for registered items in                      |
+| `--excludedFiles`   | `./src/**/*.d.ts`                | Files to skip                                              |
+| `--containerPath`   | `./src/eyeosee-container.gen.ts` | Where to write the container                               |
+| `--tsConfigPath`    | `./tsconfig.json`                | The TypeScript configuration of your project               |
+| `--importExtension` | none                             | Extension to add to the container's imports, such as `.js` |
+| `--check`           | off                              | Fail if the container is out of date, without writing it   |
+| `--watch`           | off                              | Keep running and regenerate when a source file changes     |
+
+The command exits with an error when two items share a name, and with `--check` when the container is out of date.
+
+If your project sets `moduleResolution` to `node16` or `nodenext`, pass `--importExtension .js`.
+
+## Bundler plugins
+
+`eyeoseeVitePlugin` and `eyeoseeWebpackPlugin` accept the same options, all optional:
+
+| Option            | Default                               | Description                                  |
+| ----------------- | ------------------------------------- | -------------------------------------------- |
+| `includes`        | `["./src/**/*.ts", "./src/**/*.tsx"]` | Files to look for registered items in        |
+| `excludes`        | `["./src/**/*.d.ts"]`                 | Files to skip                                |
+| `containerPath`   | `"./src/eyeosee-container.gen.ts"`    | Where to write the container                 |
+| `tsConfigPath`    | `"./tsconfig.json"`                   | The TypeScript configuration of your project |
+| `importExtension` | none                                  | Extension to add to the container's imports  |
+| `name`            | `"Main"`                              | A label for the plugin's log messages        |
+
+## Several containers
+
+A container loads all of its modules when it is initialized. That is fine for most apps, but it means nothing registered in it is loaded lazily.
+
+If part of your app should only load on demand, such as an admin area, give it a container of its own. Each container is a separate generated file, built from its own set of source files.
+
+The example app in `examples/basic` is set up this way.
+
+### Generating them
+
+With the Vite plugin, add one instance per container:
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  plugins: [
+    react(),
+    eyeoseeVitePlugin({
+      name: "Main",
+      includes: ["src/**/*.ts", "src/**/*.tsx"],
+      excludes: ["src/admin/**"],
+    }),
+    eyeoseeVitePlugin({
+      name: "Admin",
+      includes: ["src/admin/**/*.ts", "src/admin/**/*.tsx"],
+      excludes: [],
+      containerPath: "./src/admin/admin-container.gen.ts",
+    }),
+  ],
+});
+```
+
+With the command line, run the generator once per container:
+
+```bash
+npx eyeosee-generator generate --excludedFiles "./src/admin/**" "./src/**/*.d.ts"
+npx eyeosee-generator generate \
+  --includedFiles "./src/admin/**/*.ts" "./src/admin/**/*.tsx" \
+  --containerPath ./src/admin/admin-container.gen.ts
+```
+
+Add `--check` to each command to verify both files in CI.
+
+### Using them
+
+The files in `src/admin` register their items with their own container:
+
+```tsx
+// src/admin/AdminPanel.tsx
+import { registerComponent } from "./admin-container.gen";
+
+export const AdminPanel = registerComponent(
+  "AdminPanel",
+  ["formatRole"],
+  ({ formatRole }) =>
+    function AdminPanel() {
+      return <p>{formatRole("owner")}</p>;
+    },
+);
+```
+
+Give that part of the app an entry point that initializes its container:
+
+```tsx
+// src/admin/index.tsx
+import { ContainerInitializer } from "./admin-container.gen";
+import { AdminPanel } from "./AdminPanel";
+
+export default function Admin() {
+  return (
+    <ContainerInitializer fallback={<p>Loading admin...</p>}>
+      <AdminPanel />
+    </ContainerInitializer>
+  );
+}
+```
+
+Then load that entry point lazily from the rest of the app. Nothing under `src/admin` is fetched until `Admin` is rendered:
+
+```tsx
+import { lazy, Suspense } from "react";
+
+const Admin = lazy(() => import("./admin"));
+
+<Suspense fallback={<p>Loading...</p>}>
+  <Admin />
+</Suspense>;
+```
+
+### Rules to follow
+
+- **Keep the file sets apart.** The generator adds every registered export it finds in the files it is given, whichever container the export was registered with. This is why the main container excludes `src/admin/**` above.
+- **Dependencies by name stay inside one container.** An item can only list items of its own container in its dependencies. To use an item from another container, import it: registered items are ordinary values.
+
+## Hot reload
+
+With the Vite plugin, saving a file applies the change without reloading the page.
+
+When you edit a component, it is replaced in place. It loses its own state, but its parents keep theirs.
+
+When you edit a hook, a function or a config, the components that run it are mounted again. This is on purpose: their effects and memoized values may have captured the old code. The rest of the page keeps its state.
+
+Two cases behave differently. Adding, removing or renaming an item changes the container itself, and Vite may reload the page. And a file that exports something besides registered items is handled by Vite's usual rules for the modules that import it.
+
+The Webpack plugin only generates the container. It does not hot-reload registered modules.
+
+## ESLint
+
+The [React hooks rules](https://react.dev/reference/rules/rules-of-hooks) identify hooks and components by name, which is why the two habits above matter. With destructured dependencies and named implementations, `react-hooks/rules-of-hooks` catches an injected hook that is called conditionally, just as it would for an imported one.
+
+Injected dependencies are not reactive values. They are fixed for the lifetime of the implementation, so they do not belong in the dependency arrays of `useEffect`, `useMemo` or `useCallback`, and `react-hooks/exhaustive-deps` will not ask for them.
+
+## Caveats
+
+**Circular dependencies.** Two items can depend on each other at runtime, but TypeScript cannot infer each one's type from the other. The generator warns you and names the cycle. If TypeScript then reports an item as implicitly `any`, annotate the return type of one of the implementations.
+
+**Renaming.** The names you pass as strings are checked by TypeScript, but an editor's "rename symbol" does not update them. Renaming an item means changing its registration and the dependency lists that mention it.
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+```bash
+yarn install       # install the dependencies
+yarn example       # run the example app against the library's sources
+yarn test          # unit tests and type tests, in watch mode
+yarn test:e2e      # browser tests (run `npx playwright install chromium` once first)
+yarn lint          # ESLint
+yarn typecheck     # type-check the library, its tests and the example
+yarn format        # Prettier
+yarn build         # type-check and build the package
+yarn check:package # check the built package: entry points and types
+```
+
+The example app in `examples/basic` imports the library straight from `src`, so it is the quickest way to try a change.
+
+Type inference is part of the library's contract, so it is tested in three places:
+
+- `src/__tests__/types.test-d.ts` holds type assertions written with `expectTypeOf`. Vitest runs them through the type checker.
+- `src/__tests__/inference.test.ts` generates the container of a fixture app, then checks the types and the compile errors that TypeScript reports for it.
+- `examples/basic/types.typecheck.ts` is compiled against the sources by `yarn typecheck`, and against the built declarations by `yarn check:package`.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Releases and the changelog are generated from them.
+
+Releases are started by hand: run the "Release" workflow from the Actions tab, on `beta` for a prerelease or on `main` for a stable version. Its "dry run" option shows the version that would be released without publishing anything. The package is published to npm as a [trusted publisher](https://docs.npmjs.com/trusted-publishers), so the workflow holds no npm token.
+
+## License
+
+MIT

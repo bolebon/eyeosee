@@ -1,13 +1,15 @@
-// @ts-nocheck
-import React from 'react';
-import { registerComponent } from './container'
+import React from "react";
+import { registerComponent } from "./container";
 
-const MessageDecorator = registerComponent("MessageDecorator", [
-  "useDecoratedMessage",
-])<{ message: string }>(({ message, __deps }) => {
-  const decoratedMessage = __deps.useDecoratedMessage(message);
+const MessageDecorator = registerComponent(
+  "MessageDecorator",
+  ["useDecoratedMessage"],
+  ({ useDecoratedMessage }) =>
+    function MessageDecorator({ message }: { message: string }) {
+      const decoratedMessage = useDecoratedMessage(message);
 
-  return <p>{decoratedMessage}</p>;
-});
+      return <p>{decoratedMessage}</p>;
+    },
+);
 
 export default MessageDecorator;

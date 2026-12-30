@@ -1,9 +1,12 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "noEmit": false,
     "rootDir": "./src/generator",
     "outDir": "./dist/generator",
-    "declaration": true,
+    "declaration": true
   },
-  "include": ["./src/generator"],
+  "include": ["./src/generator"]
 }

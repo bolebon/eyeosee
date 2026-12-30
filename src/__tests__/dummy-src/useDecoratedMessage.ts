@@ -1,8 +1,10 @@
-// @ts-nocheck
-import { registerHook } from './container';
+import { registerHook } from "./container";
 
-export const useDecoratedMessage = registerHook("useDecoratedMessage", [
-  "decorateMessage",
-])<[message: string], string>((message, deps) => {
-  return deps.decorateMessage(message);
-});
+export const useDecoratedMessage = registerHook(
+  "useDecoratedMessage",
+  ["decorateMessage"],
+  ({ decorateMessage }) =>
+    function useDecoratedMessage(message: string) {
+      return decorateMessage(message);
+    },
+);

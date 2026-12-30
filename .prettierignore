@@ -1,0 +1,6 @@
+dist
+coverage
+.tmp-*
+yarn.lock
+*.md
+*.gen.ts
