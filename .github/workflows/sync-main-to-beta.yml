@@ -7,7 +7,8 @@ on:
 
 jobs:
   sync-branches:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # A dry run of the release changes nothing: there is nothing to sync.
+    if: ${{ github.event.workflow_run.conclusion == 'success' && !contains(github.event.workflow_run.display_title, 'dry run') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3

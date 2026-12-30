@@ -547,6 +547,8 @@ Type inference is part of the library's contract, so it is tested in three place
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Releases and the changelog are generated from them.
 
+Releases are started by hand: run the "Release" workflow from the Actions tab, on `beta` for a prerelease or on `main` for a stable version. Its "dry run" option shows the version that would be released without publishing anything. The package is published to npm as a [trusted publisher](https://docs.npmjs.com/trusted-publishers), so the workflow holds no npm token.
+
 ## License
 
 MIT
